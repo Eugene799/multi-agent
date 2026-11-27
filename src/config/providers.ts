@@ -3,7 +3,7 @@
  * adapter reads its key from. No keys or server imports live here, so both the
  * settings form and the server registry can share one source of truth.
  */
-export const PROVIDER_IDS = ["ollama", "anthropic", "openai"] as const;
+export const PROVIDER_IDS = ["ollama", "openai"] as const;
 export type ProviderKey = (typeof PROVIDER_IDS)[number];
 
 export type ProviderMeta = {
@@ -24,14 +24,6 @@ export const PROVIDER_META: Record<ProviderKey, ProviderMeta> = {
     docsUrl: "https://docs.ollama.com/api/introduction.md",
     adapterReady: true,
     note: "OpenAI-compatible at https://ollama.com/v1. Model ids come from the live catalog.",
-  },
-  anthropic: {
-    label: "Anthropic",
-    keyEnv: "ANTHROPIC_API_KEY",
-    keyUrl: "https://console.anthropic.com/settings/keys",
-    docsUrl: "https://docs.anthropic.com/en/api/getting-started",
-    adapterReady: false,
-    note: "Adapter lands with the execution engine; calls fail loudly until then.",
   },
   openai: {
     label: "OpenAI-compatible",

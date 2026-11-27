@@ -133,7 +133,7 @@ describe("settings API", () => {
 
   it("stores validated deployment settings and reads them back", async () => {
     const payload = {
-      target: "vercel",
+      target: "docker",
       projectName: "hexade-test",
       productionBranch: "main",
       autoDeploy: true,
@@ -156,7 +156,7 @@ describe("settings API", () => {
   it("rejects an invalid project name and an invalid timezone", async () => {
     const badProject = await putSettings(
       jsonRequest(`${base}/api/settings/deployment`, "PUT", {
-        target: "vercel",
+        target: "docker",
         projectName: "Not Valid!",
         productionBranch: "main",
         autoDeploy: false,

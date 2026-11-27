@@ -1,0 +1,50 @@
+name: hexade
+
+# Every value comes from .env (gitignored) or the shell. Nothing secret is
+# written here: see docs/DEPLOY.md for the file this stack expects.
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      # Postgres 18 keeps PGDATA in a versioned subdirectory, so the mount is
+      # /var/lib/postgresql rather than the older /var/lib/postgresql/data.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER:-postgres}\" -d \"$${POSTGRES_DB:-postgres}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot: applies db/migrations, then exits. The app waits for it.
+  migrate:
+    build:
+      context: .
+      target: migrator
+    env_file:
+      - path: .env
+        required: false
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      target: runner
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:

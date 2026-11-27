@@ -39,7 +39,7 @@ export default async function AccountSettingsPage() {
       <PageHeader
         eyebrow={`CONFIGURE · ACCOUNT · ${APP.name.toUpperCase()} ${APP.version}`}
         title="Account settings for this workspace."
-        intro="Hexade runs single-tenant in Phase 1: one workspace, one operator, no accounts or billing. This profile labels your builds and sets the timezone for local times."
+        intro="Hexade is single-tenant: one workspace, one operator, no accounts or billing. This profile labels your builds and sets the timezone for local times."
       />
 
       {warning ? (
@@ -51,7 +51,7 @@ export default async function AccountSettingsPage() {
           <Stat label="Workspace" value={settings.workspaceName} />
           <Stat label="Builds" value={String(runCount)} />
           <Stat label="Complete" value={String(complete)} tone="accent" />
-          <Stat label="Auth" value="None" hint="single-tenant Phase 1" />
+          <Stat label="Auth" value="None" hint="single-tenant" />
         </div>
       </section>
 

@@ -16,7 +16,7 @@ export function SiteFooter() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="num">v{APP.version}</span>
           <span>{APP.phaseLabel}</span>
-          <span>Execution wires up in Phase 2</span>
+          <span>Engine live · Ollama Cloud</span>
         </div>
       </div>
     </footer>

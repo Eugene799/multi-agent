@@ -256,12 +256,12 @@ export default async function DashboardPage() {
               ))}
               <li className="flex items-center justify-between gap-3">
                 <span className="text-muted">Executor</span>
-                <span className="badge">phase 2</span>
+                <span className="badge">live</span>
               </li>
             </ul>
             <p className="mt-3 border-t border-border pt-3 text-2xs leading-relaxed text-faint">
-              Runs are planned and stored now. Execution, streaming logs and cost accounting arrive
-              with the engine in Phase 2.
+              Runs are planned, queued and executed on Ollama Cloud. Cost accounting is not built
+              yet.
             </p>
           </Section>
         </div>

@@ -39,11 +39,16 @@ async function main() {
       });
   }
 
-  // Remove roster entries that no longer exist in config so the DB mirrors it.
+  // Mirror the roster in the DB, but never delete an agent that a past run still
+  // references: run history keeps its agent rows, the roster just stops listing
+  // them.
   const keys = AGENTS.map((agent) => agent.key);
   const removed = await db
     .delete(agents)
-    .where(sql`${agents.key} not in (${sql.join(keys.map((key) => sql`${key}`), sql`, `)})`)
+    .where(
+      sql`${agents.key} not in (${sql.join(keys.map((key) => sql`${key}`), sql`, `)})
+        and not exists (select 1 from run_agents ra where ra.agent_key = ${agents.key})`,
+    )
     .returning({ key: agents.key });
 
   const result = await db.execute<{ count: number }>(sql`select count(*)::int from agents`);

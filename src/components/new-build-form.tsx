@@ -229,7 +229,7 @@ export function NewBuildForm({
           Build history
         </a>
         <p className="text-2xs text-faint">
-          Planning writes a run and its agent ladder to the database. Execution is wired in Phase 2.
+          Planning writes a run and its agent ladder to the database; Start on the workspace runs them.
         </p>
       </div>
     </form>

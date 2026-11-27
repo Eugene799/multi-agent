@@ -48,13 +48,13 @@ describe("planRun", () => {
     expect(withSeo.find((agent) => agent.key === "seo-specialist")?.reason).toMatch(/seo|search|keyword/);
   });
 
-  it("does not drag blog-only agents into a funnel", () => {
+  it("does not drag unrelated specialists into a funnel", () => {
     const keys = planRun({ prompt: "A waitlist funnel for a pottery course", projectKind: "funnel" }).agents.map(
       (agent) => agent.key,
     );
-    expect(keys).not.toContain("cms-engineer");
+    expect(keys).not.toContain("performance-engineer");
     expect(keys).toContain("copywriter");
-    expect(keys).toContain("growth-analyst");
+    expect(keys).toContain("seo-specialist");
   });
 
   it("orders the ladder by phase, then priority", () => {

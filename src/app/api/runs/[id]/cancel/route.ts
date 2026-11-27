@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { cancelRun, getRun } from "@/server/repositories/runs";
+import { abortRun } from "@/server/engine/run";
 import { isUuid, jsonError } from "@/server/http";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,7 @@ export async function POST(
   try {
     const run = await cancelRun(id);
     if (!run) return jsonError(404, "Run not found");
+    abortRun(id);
     return NextResponse.json({ run });
   } catch (error) {
     console.error("[api/runs/:id/cancel] failed", error);

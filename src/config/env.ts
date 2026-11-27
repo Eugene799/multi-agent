@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { ProviderKey } from "@/config/providers";
+
 const boolish = z
   .string()
   .optional()
@@ -17,7 +19,6 @@ const envSchema = z.object({
   APP_URL: z.string().url().default("http://localhost:3000"),
   NEXT_PUBLIC_PRODUCT_NAME: z.string().min(1).default("Hexade"),
   HEXADE_MAX_AGENTS: z.coerce.number().int().min(1).max(16).default(16),
-  ANTHROPIC_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_BASE_URL: z.string().url().optional().or(z.literal("")),
   OLLAMA_API_KEY: z.string().optional(),
@@ -29,7 +30,6 @@ const envSchema = z.object({
   HEXADE_MODEL_REVIEW: z.string().optional(),
   EXA_API_KEY: z.string().optional(),
   GITHUB_TOKEN: z.string().optional(),
-  VERCEL_TOKEN: z.string().optional(),
   HEXADE_DEBUG: boolish,
 });
 
@@ -69,14 +69,13 @@ export function getPublicConfig() {
   };
 }
 
-export function hasProviderKey(provider: "anthropic" | "openai" | "ollama"): boolean {
+export function hasProviderKey(provider: ProviderKey): boolean {
   const env = getServerEnv();
-  if (provider === "anthropic") return Boolean(env.ANTHROPIC_API_KEY);
   if (provider === "openai") return Boolean(env.OPENAI_API_KEY);
   return Boolean(env.OLLAMA_API_KEY);
 }
 
-export function hasConnection(target: "github" | "vercel"): boolean {
+export function hasConnection(target: "github"): boolean {
   const env = getServerEnv();
-  return target === "github" ? Boolean(env.GITHUB_TOKEN) : Boolean(env.VERCEL_TOKEN);
+  return target === "github" ? Boolean(env.GITHUB_TOKEN) : false;
 }

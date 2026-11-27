@@ -29,12 +29,17 @@ Acceptance: submit a brief, land on `/runs/<id>`, reload, and the plan returns f
 Acceptance: with the key set, the probe on `/settings/models` shows a real reply from Ollama Cloud.
 Live verification is blocked while `OLLAMA_API_KEY` is absent; the UI says so instead of guessing.
 
-## Phase 3 — Execution engine
+## Phase 3 — Execution engine (shipped)
 
-- [ ] Anthropic and OpenAI-compatible adapters reading keys from env.
-- [ ] Durable job runner: phase ordering, concurrency cap, retries, resumable checkpoints.
-- [ ] SSE run log, per-agent status transitions, token and cost accounting.
-- [ ] Per-run file workspace with diff view.
+- [ ] OpenAI-compatible adapter reading keys from env.
+- [x] Sixteen agent contracts: role, system prompt, input/output schema, acceptance criteria, file
+      scope, and an independently configurable Ollama model per agent.
+- [x] Durable job runner: dependency-ordered task rows, 1–16 concurrency, retries with backoff,
+      per-task timeouts, cancellation, lease recovery on resume.
+- [x] SSE run log endpoint, per-agent status transitions, token and latency accounting. The workspace
+      reloads for new events; a subscribing client is still open.
+- [x] Per-run file store with ownership claims and a controlled patch flow.
+- [ ] Artifact tree with diff view and zip download (Phase 4); cost accounting (no price list assumed).
 
 Acceptance: with a key set, a run advances through phases and writes files; without a key it fails
 loudly with no fabricated output.
@@ -57,7 +62,7 @@ Acceptance: two accounts see only their own runs.
 
 ## Phase 6 — Ship and grow (billing deferred)
 
-- [ ] GitHub push and Vercel deploy of finished runs.
+- [ ] GitHub push and container deploy of finished runs (self-hosted Docker; no Vercel).
 - [ ] Evaluations: plan quality and build success on a golden prompt set.
 - [ ] Payments and plans — deliberately not built yet.
 

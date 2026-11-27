@@ -51,7 +51,6 @@ export interface ModelProvider {
 export type ProviderId = ProviderKey;
 
 export const PROVIDER_ENV_VAR: Record<ProviderId, string> = {
-  anthropic: "ANTHROPIC_API_KEY",
   openai: "OPENAI_API_KEY",
   ollama: "OLLAMA_API_KEY",
 };

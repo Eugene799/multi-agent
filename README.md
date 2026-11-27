@@ -8,17 +8,21 @@ build plan you can read, explain and ship against.
 This repository is an independent project. It does not contain, import or deploy NEXUS FORGE code,
 data, credentials or infrastructure.
 
-## What works today (Phase 1)
+## What works today (Phases 1–3)
 
 - Prompt intake with project kind and crew size (8 / 12 / 16).
-- Deterministic planner (`planner-v1`) that selects ≤16 agents from a 21-agent roster, records why
+- Deterministic planner (`planner-v1`) that selects ≤16 agents from the 16-role roster, records why
   each was assigned, and orders them discovery → blueprint → design → content → build → quality → ship.
-- Postgres storage for runs, run agents and the seeded roster; survives reloads and restarts.
+- Execution engine: the plan becomes durable `run_tasks` rows with dependencies, priority, attempts,
+  timeouts and leases; 1–16 agent slots run independent tasks concurrently, dependent tasks wait,
+  failures retry and then block their dependents, and a dead worker's tasks are recovered on resume.
+- Every task calls its own Ollama model, validates the reply against the agent's output schema, and
+  writes files under ownership rules: an agent owns the paths it claims, and a write into another
+  agent's file becomes a patch to apply or reject instead of a silent overwrite.
+- SSE run log (`/api/runs/:id/events/stream`), shared run context, provider token/latency accounting.
+- Postgres storage for runs, tasks, context, claims, patches, artifacts and the seeded roster.
 - REST API with validation and real error responses; runs index and run detail screens.
-- No payment processing and no model-provider keys are required or hardcoded.
-
-Agent execution (real model calls, generated files, previews) is Phase 2 — see
-[docs/ROADMAP.md](docs/ROADMAP.md).
+- No payment processing; no key is required to plan, and no key is hardcoded.
 
 ## Stack
 
@@ -44,7 +48,7 @@ cp .env.example .env.local
 # 3. Create the databases (once)
 createdb hexade && createdb hexade_test
 
-# 4. Apply migrations and seed the 21-agent roster
+# 4. Apply migrations and seed the 16-agent roster
 npm run db:setup
 
 # 5. Run it
@@ -92,6 +96,22 @@ stored in `provider_calls`. Model ids are read live from `https://ollama.com/api
 hardcoded — and can be set per tier and per agent. Without `OLLAMA_API_KEY` the probe answers 503
 with the missing variable name and never fabricates a response.
 
+## Production hosting (no Vercel)
+
+The app is a plain Node server plus Postgres, so it runs on any container host. A `Dockerfile`
+(standalone Next.js output, non-root user) and `docker-compose.yml` (app, Postgres, and a one-shot
+migration container) are in the repository root:
+
+```bash
+cp .env.example .env   # fill DATABASE_URL, OLLAMA_API_KEY
+docker compose up -d --build
+curl -fsS localhost:3000/api/health
+```
+
+Full instructions for a VPS, TLS with Caddy, Fly.io, Railway, Render, Coolify and backups are in
+`docs/DEPLOY.md`. Settings → Deployment lists Docker (self-hosted) and GitHub as targets; no Vercel
+token is read or stored anywhere.
+
 ## Project layout
 
 ```
@@ -101,10 +121,11 @@ src/
   config/                  CENTRAL CONFIG: env.ts, app.ts, agents.ts, providers.ts, settings.ts
   core/
     orchestrator/planner.ts   pure, deterministic agent selection + tests
+    engine/                   task graph, scheduler, ownership rules, agent contracts
     providers/                ollama.ts adapter + types (no fake output)
     types.ts                  shared domain types
   db/                      Drizzle schema, client, migrations output (db/migrations)
-  server/                  HTTP helpers, repositories, catalog summary
+  server/                  HTTP helpers, repositories, engine (executor, run loop), catalog summary
 scripts/                   migrate, seed, reset, env loader
 tests/                     API tests (Vitest), browser flows (Playwright)
 docs/                      architecture, environment, roadmap
@@ -126,11 +147,18 @@ curl -s -X POST localhost:3000/api/runs \
 - `POST /api/providers/ollama/test` `{model?, prompt?, maxTokens?}` → real call result, or
   `503` `missing_key` when the server has no `OLLAMA_API_KEY`
 - `PUT /api/settings/models` → tiers, per-agent overrides, crew cap
+- `POST /api/runs/:id/execute` `{concurrency?, resume?}` → starts or resumes the engine (`202`)
+- `GET /api/runs/:id/tasks` → durable tasks, shared context, file claims, proposed patches
+- `POST /api/runs/:id/tasks/:taskKey/retry` → requeues one task and resumes the run
+- `POST /api/runs/:id/patches/:patchId` `{decision:"applied"|"rejected"}` → controlled overwrite
+- `GET /api/runs/:id/events/stream` → SSE snapshots of run status, tasks and log lines
 
 ## Notes
 
-- Planning needs no AI keys. Phase 2 model calls read `OLLAMA_API_KEY` on the server and fail
-  loudly when missing; no placeholders exist. Anthropic/OpenAI adapters arrive in Phase 3.
+- Planning needs no AI keys. Execution reads `OLLAMA_API_KEY` on the server and fails loudly when it
+  is missing; no placeholders exist. The OpenAI-compatible adapter is still a stub.
+- A reasoning model can spend its whole token budget before writing content; the executor makes one
+  retry with a larger budget, then reports the failure instead of storing a partial answer.
 - The planner is deterministic by design: the same brief and kind always produce the same plan, and
   the planner version is stored on every run.
 

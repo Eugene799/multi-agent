@@ -25,13 +25,13 @@ export default async function DeploymentSettingsPage() {
 
   const connections = [
     { label: "GitHub", ready: hasConnection("github"), env: "GITHUB_TOKEN" },
-    { label: "Vercel", ready: hasConnection("vercel"), env: "VERCEL_TOKEN" },
+    { label: "Container host", ready: true, env: "docker compose up -d" },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="CONFIGURE · DEPLOYMENT · NO PUSH IN PHASE 1"
+        eyebrow="CONFIGURE · DEPLOYMENT · NO PUSH FROM THIS PAGE"
         title="Where a finished build ships."
         intro="Target, branch and auto-deploy intent are stored per workspace. The deployer reads them in Phase 4; this page never pushes, merges or spends credits."
       />
@@ -60,8 +60,9 @@ export default async function DeploymentSettingsPage() {
               ))}
             </ul>
             <p className="mt-3 border-t border-border pt-2 text-2xs leading-relaxed text-faint">
-              Tokens come from the vault as environment variables. A missing token keeps the target
-              saved but blocks the Phase 4 deployer.
+              Tokens come from the vault as environment variables. Self-hosted targets need no
+              provider token: the image is built and run with <code>docker compose up -d</code>, as
+              described in <code>docs/DEPLOY.md</code>.
             </p>
           </Section>
 

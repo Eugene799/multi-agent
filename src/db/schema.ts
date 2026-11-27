@@ -33,6 +33,8 @@ export const runs = pgTable(
     agentCount: integer("agent_count").notNull(),
     maxAgents: integer("max_agents").notNull().default(16),
     plannerVersion: text("planner_version").notNull(),
+    /** Agent slots the scheduler may run at once (1–16). */
+    concurrency: integer("concurrency").notNull().default(4),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -91,7 +93,13 @@ export const artifacts = pgTable(
     path: text("path").notNull(),
     kind: text("kind").notNull().default("source"),
     bytes: integer("bytes").notNull().default(0),
+    agentKey: text("agent_key"),
+    taskKey: text("task_key"),
+    language: text("language"),
+    checksum: text("checksum"),
+    content: text("content"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex("artifacts_run_path_idx").on(table.runId, table.path),
@@ -156,6 +164,92 @@ export const appSettings = pgTable("app_settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Durable task queue for a run. One row per agent task: its place in the
+ * dependency graph, its attempts and lease, and the validated output. The
+ * scheduler claims rows with FOR UPDATE SKIP LOCKED, so a crashed worker's task
+ * is reclaimed when its lease expires instead of being lost.
+ */
+export const runTasks = pgTable(
+  "run_tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    taskKey: text("task_key").notNull(),
+    agentKey: text("agent_key").notNull(),
+    title: text("title").notNull(),
+    instructions: text("instructions").notNull().default(""),
+    status: text("status").notNull().default("pending"),
+    priority: integer("priority").notNull().default(0),
+    phase: text("phase").notNull(),
+    dependsOn: jsonb("depends_on").$type<string[]>().notNull().default([]),
+    attempts: integer("attempts").notNull().default(0),
+    maxAttempts: integer("max_attempts").notNull().default(2),
+    timeoutMs: integer("timeout_ms").notNull().default(120000),
+    provider: text("provider"),
+    model: text("model"),
+    output: jsonb("output").$type<Record<string, unknown>>(),
+    error: text("error"),
+    leaseUntil: timestamp("lease_until", { withTimezone: true }),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("run_tasks_run_key_idx").on(table.runId, table.taskKey),
+    index("run_tasks_run_status_idx").on(table.runId, table.status),
+  ],
+);
+
+/** Shared project context every agent reads before it starts. */
+export const runContext = pgTable("run_context", {
+  runId: uuid("run_id")
+    .primaryKey()
+    .references(() => runs.id, { onDelete: "cascade" }),
+  brief: text("brief").notNull().default(""),
+  summary: text("summary").notNull().default(""),
+  decisions: jsonb("decisions").$type<string[]>().notNull().default([]),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** File ownership: the first agent to claim a path owns it for the run. */
+export const fileClaims = pgTable(
+  "file_claims",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    path: text("path").notNull(),
+    agentKey: text("agent_key").notNull(),
+    taskKey: text("task_key").notNull(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("file_claims_run_path_idx").on(table.runId, table.path)],
+);
+
+/** Writes an agent could not make under ownership rules, kept for review. */
+export const filePatches = pgTable(
+  "file_patches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    path: text("path").notNull(),
+    agentKey: text("agent_key").notNull(),
+    taskKey: text("task_key").notNull(),
+    status: text("status").notNull().default("proposed"),
+    reason: text("reason").notNull().default(""),
+    content: text("content").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("file_patches_run_status_idx").on(table.runId, table.status)],
+);
+
 export type AgentRow = typeof agents.$inferSelect;
 export type RunRow = typeof runs.$inferSelect;
 export type RunAgentRow = typeof runAgents.$inferSelect;
@@ -164,3 +258,7 @@ export type ArtifactRow = typeof artifacts.$inferSelect;
 export type TestResultRow = typeof testResults.$inferSelect;
 export type ProviderCallRow = typeof providerCalls.$inferSelect;
 export type AppSettingRow = typeof appSettings.$inferSelect;
+export type RunTaskRow = typeof runTasks.$inferSelect;
+export type RunContextRow = typeof runContext.$inferSelect;
+export type FileClaimRow = typeof fileClaims.$inferSelect;
+export type FilePatchRow = typeof filePatches.$inferSelect;

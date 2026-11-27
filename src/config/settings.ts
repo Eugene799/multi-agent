@@ -52,6 +52,37 @@ export type ModelSettings = z.infer<typeof modelSettingsSchema>;
 export const MODEL_TIERS = ["fast", "build", "review"] as const;
 export type ModelTierKey = (typeof MODEL_TIERS)[number];
 
+/**
+ * Ollama Cloud model each agent starts with, one id per agent taken from the
+ * live catalog (https://ollama.com/api/tags). Every entry is an agent override,
+ * so the crew runs on a spread of models instead of one; clearing an override in
+ * Model Settings falls back to that agent's tier model.
+ */
+export const DEFAULT_AGENT_MODELS: Record<string, string> = {
+  strategist: "kimi-k3.1-pro",
+  "user-researcher": "deepseek-v4-pro:0813",
+  "system-architect": "kimi-k3",
+  "ui-designer": "kimi-k3",
+  "frontend-engineer": "kimi-k2.7-code",
+  "backend-engineer": "kimi-k2.7-code",
+  "data-engineer": "deepseek-v4-pro:0813",
+  "integration-engineer": "glm-5.3",
+  "auth-engineer": "kimi-k3.1-pro",
+  copywriter: "glm-5.2",
+  "seo-specialist": "gpt-oss:20b",
+  "qa-engineer": "deepseek-v4.1-flash",
+  "security-reviewer": "kimi-k3.1-pro",
+  "performance-engineer": "nemotron-3-super",
+  "devops-engineer": "glm-5.3",
+  "review-repair": "kimi-k3",
+};
+
+for (const key of Object.keys(DEFAULT_AGENT_MODELS)) {
+  if (!AGENTS_BY_KEY.has(key)) {
+    throw new Error(`Default model set for unknown agent: ${key}`);
+  }
+}
+
 export type ResolvedAgentModel = {
   provider: ProviderKey;
   model: string;
@@ -72,7 +103,7 @@ export function resolveAgentModel(
 }
 
 export const deploymentSettingsSchema = z.object({
-  target: z.enum(["none", "vercel", "github"]),
+  target: z.enum(["none", "docker", "github"]),
   projectName: z
     .string()
     .trim()
@@ -132,12 +163,17 @@ export function defaultSettings<S extends SettingsScope>(scope: S): SettingsBySc
   if (scope === "models") {
     return {
       tiers: {
-        fast: { provider: "anthropic", model: envModel("FAST", "claude-haiku-4-5") },
-        build: { provider: "anthropic", model: envModel("BUILD", "claude-sonnet-4-5") },
-        review: { provider: "anthropic", model: envModel("REVIEW", "claude-opus-4-1") },
+        fast: { provider: "ollama", model: envModel("FAST", "glm-5.3-flash") },
+        build: { provider: "ollama", model: envModel("BUILD", "kimi-k2.7-code") },
+        review: { provider: "ollama", model: envModel("REVIEW", "kimi-k3.1-pro") },
       },
       maxAgents: Number(process.env.HEXADE_MAX_AGENTS ?? 16),
-      agents: {},
+      agents: Object.fromEntries(
+        Object.entries(DEFAULT_AGENT_MODELS).map(([key, model]) => [
+          key,
+          { provider: "ollama" as const, model },
+        ]),
+      ),
     } as SettingsByScope[S];
   }
   if (scope === "deployment") {

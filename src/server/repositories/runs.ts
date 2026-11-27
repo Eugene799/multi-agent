@@ -41,6 +41,7 @@ function toRunRecord(row: RunRow): RunRecord {
     status: row.status as RunStatus,
     agentCount: row.agentCount,
     plannerVersion: row.plannerVersion,
+    concurrency: row.concurrency,
     startedAt: row.startedAt?.toISOString() ?? null,
     finishedAt: row.finishedAt?.toISOString() ?? null,
     durationMs: durationMs(row),

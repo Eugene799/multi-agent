@@ -45,22 +45,22 @@ function TreeList({ node, depth = 0 }: { node: TreeNode; depth?: number }) {
   });
 
   return (
-    <ul className={depth === 0 ? "" : "border-l border-border pl-4"}>
+    <ul className={depth === 0 ? "min-w-0" : "min-w-0 border-l border-border pl-3 sm:pl-4"}>
       {entries.map((child) =>
         child.children.size > 0 ? (
-          <li key={`${depth}-${child.name}`} className="py-1">
-            <p className="flex items-center gap-2 font-mono text-xs text-muted">
+          <li key={`${depth}-${child.name}`} className="min-w-0 py-2">
+            <p className="flex min-w-0 items-center gap-2 font-mono text-xs leading-6 text-muted">
               <span className="text-faint" aria-hidden="true">
                 ▾
               </span>
-              {child.name}/
+              <span className="truncate">{child.name}/</span>
             </p>
             <TreeList node={child} depth={depth + 1} />
           </li>
         ) : (
           <li
             key={`${depth}-${child.name}`}
-            className="flex items-center justify-between gap-3 py-1 font-mono text-xs"
+            className="flex items-center justify-between gap-3 py-2 font-mono text-xs leading-6"
           >
             <span className="flex min-w-0 items-center gap-2">
               <span className="text-faint" aria-hidden="true">
@@ -104,7 +104,7 @@ export default async function ProjectFilesPage({ searchParams }: { searchParams:
       <PageHeader
         eyebrow={`PROJECT FILES · ${artifacts.length} ARTIFACTS${selected ? ` · RUN ${selected.id.slice(0, 8).toUpperCase()}` : ""}`}
         title="The workspace tree, per run."
-        intro="Generated source lives with the run that wrote it. Select a run to inspect its tree; file diffs and inline content arrive with the executor in Phase 2."
+        intro="Generated source lives with the run that wrote it. Select a run to inspect its tree; the content of each artifact is stored alongside it."
         actions={
           selected ? (
             <a href={`/build/${selected.id}`} className="btn btn-ghost">
@@ -130,11 +130,11 @@ export default async function ProjectFilesPage({ searchParams }: { searchParams:
           />
         </div>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-12">
+        <div className="grid min-w-0 gap-4 xl:grid-cols-12">
           <Section
             title="Runs"
             code="OPS · 03"
-            className="xl:col-span-4"
+            className="min-w-0 xl:col-span-4"
             bodyClassName=""
           >
             <ul className="divide-y divide-border">
@@ -162,7 +162,7 @@ export default async function ProjectFilesPage({ searchParams }: { searchParams:
             </ul>
           </Section>
 
-          <div className="space-y-4 xl:col-span-8">
+          <div className="min-w-0 space-y-4 xl:col-span-8">
             <section aria-label="Workspace counts" className="panel">
               <div className="grid grid-cols-2 gap-y-3 p-4 sm:grid-cols-4">
                 <Stat label="Files" value={String(artifacts.length)} />
@@ -186,11 +186,11 @@ export default async function ProjectFilesPage({ searchParams }: { searchParams:
                 <EmptyState
                   code="NO FILES"
                   title="This run has not written files"
-                  message="Plans store intent, not source. Workspace artifacts appear here when the executor writes them in Phase 2; until then the tree is honestly empty."
+                  message="Plans store intent, not source. Workspace artifacts appear here once agents write them; this run has not written any yet."
                   action={{ href: "/build/new", label: "Plan another build" }}
                 />
               ) : (
-                <div className="max-h-[28rem] overflow-auto p-4">
+                <div className="min-w-0 overflow-x-auto p-4">
                   <TreeList node={tree} />
                 </div>
               )}
@@ -198,9 +198,9 @@ export default async function ProjectFilesPage({ searchParams }: { searchParams:
 
             <Section title="Diff view" code="OUT · 04" bodyClassName="">
               <EmptyState
-                code="PHASE 2"
-                title="Diff view wires to the executor"
-                message="Artifact snapshots are stored now; the side-by-side diff against the previous run revision arrives with the Phase 2 workspace writer."
+                code="NOT BUILT"
+                title="Diff view is not built yet"
+                message="Artifact snapshots are stored with a checksum; the side-by-side diff against the previous run revision is not built yet."
               />
             </Section>
           </div>

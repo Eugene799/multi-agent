@@ -1,8 +1,8 @@
 # Environment variables
 
 Copy `.env.example` to `.env.local` and fill in the required values. `.env.local` is git-ignored;
-never commit real keys. For deploys, set the same names on the host (for example
-`vercel env add DATABASE_URL production`), not in the repo.
+never commit real keys. For deploys, set the same names in the container or host environment (compose
+reads `.env`; see `docs/DEPLOY.md`), not in the repo.
 
 ## Required
 
@@ -45,14 +45,14 @@ Planned, not wired. Keys are read server-side only when those adapters land.
 
 | Name | Purpose |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Anthropic-adapter key (server-side only). |
 | `OPENAI_API_KEY` | OpenAI-adapter key (server-side only). |
 | `OPENAI_BASE_URL` | Optional OpenAI-compatible gateway endpoint. |
-| `HEXADE_MODEL_FAST` / `HEXADE_MODEL_BUILD` / `HEXADE_MODEL_REVIEW` | Default model per tier, chosen per agent in `src/config/agents.ts`. |
+| `HEXADE_MODEL_FAST` / `HEXADE_MODEL_BUILD` / `HEXADE_MODEL_REVIEW` | Ollama Cloud model per tier; per-agent defaults live in `src/config/settings.ts` (`DEFAULT_AGENT_MODELS`). |
 
 ## Integrations (Phase 6)
 
-`EXA_API_KEY` (research), `GITHUB_TOKEN` (push generated projects), `VERCEL_TOKEN` (deploys).
+`EXA_API_KEY` (research), `GITHUB_TOKEN` (push generated projects). Deployment targets are
+self-hosted Docker or GitHub; there is no Vercel integration — see `docs/DEPLOY.md`.
 
 ## Validation
 

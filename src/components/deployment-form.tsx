@@ -68,8 +68,8 @@ export function DeploymentForm({
               }
             >
               <option value="none">No target yet</option>
-              <option value="vercel">Vercel</option>
-              <option value="github">GitHub Pages</option>
+              <option value="docker">Docker (self-hosted)</option>
+              <option value="github">GitHub</option>
             </select>
           </div>
           <div>

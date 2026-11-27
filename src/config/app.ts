@@ -5,7 +5,7 @@ export const APP = {
   summary:
     "Describe the product you want. Hexade convenes a specialist crew — strategy, design, copy, data, engineering, growth, QA, security, ops, docs — and plans the build end to end.",
   version: "0.1.0",
-  phaseLabel: "Phase 1 · Interface",
+  phaseLabel: "Phase 3 · Execution",
   plannerVersion: "planner-v1",
   maxAgentsDefault: 16,
 } as const;

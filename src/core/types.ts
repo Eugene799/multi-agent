@@ -19,6 +19,12 @@ export type AgentDefinition = {
   triggers: string[];
   description: string;
   capabilities: string[];
+  /** Standing instruction the executor sends with every task for this agent. */
+  systemPrompt: string;
+  /** What this agent's output is judged on; the reviewer checks these. */
+  acceptanceCriteria: string[];
+  /** Paths (globs) this agent may write. Everything else becomes a patch. */
+  fileScope: string[];
 };
 
 export type PlannedAgent = {
@@ -44,6 +50,7 @@ export type RunRecord = {
   status: RunStatus;
   agentCount: number;
   plannerVersion: string;
+  concurrency: number;
   startedAt: string | null;
   finishedAt: string | null;
   durationMs: number | null;
@@ -125,6 +132,89 @@ export type ProviderCallStats = {
   lastAt: string | null;
   inputTokens: number;
   outputTokens: number;
+};
+
+export type TaskStatus = "pending" | "running" | "done" | "failed" | "blocked" | "cancelled";
+
+export type TaskOutputFile = {
+  path: string;
+  content: string;
+  language?: string;
+};
+
+export type TaskOutput = {
+  summary: string;
+  files: TaskOutputFile[];
+  handoff: { notes: string[]; risks: string[] };
+  acceptance: Array<{ criterion: string; met: boolean; evidence: string }>;
+  [key: string]: unknown;
+};
+
+export type TaskRecord = {
+  id: string;
+  runId: string;
+  taskKey: string;
+  agentKey: string;
+  agentName: string;
+  agentRole: string;
+  title: string;
+  instructions: string;
+  status: TaskStatus;
+  priority: number;
+  phase: Phase;
+  dependsOn: string[];
+  attempts: number;
+  maxAttempts: number;
+  timeoutMs: number;
+  provider: string | null;
+  model: string | null;
+  output: TaskOutput | null;
+  error: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  durationMs: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RunContextRecord = {
+  runId: string;
+  brief: string;
+  summary: string;
+  decisions: string[];
+  updatedAt: string;
+};
+
+export type FileClaimRecord = {
+  id: string;
+  path: string;
+  agentKey: string;
+  taskKey: string;
+  claimedAt: string;
+};
+
+export type PatchStatus = "proposed" | "applied" | "rejected";
+
+export type PatchRecord = {
+  id: string;
+  runId: string;
+  path: string;
+  agentKey: string;
+  taskKey: string;
+  status: PatchStatus;
+  reason: string;
+  content: string;
+  createdAt: string;
+};
+
+export type RunExecutionRecord = {
+  runId: string;
+  status: RunStatus;
+  concurrency: number;
+  tasks: TaskRecord[];
+  context: RunContextRecord | null;
+  claims: FileClaimRecord[];
+  patches: PatchRecord[];
 };
 
 export type RunStats = {

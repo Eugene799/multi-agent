@@ -33,7 +33,7 @@ In scope for Phase 1
 
 Out of scope (explicitly)
 - Payment processing, billing, invoicing.
-- Real LLM provider calls beyond Ollama (Phase 3) — no Anthropic or OpenAI key exists yet, and none
+- Real LLM provider calls beyond Ollama (Phase 3) — no OpenAI key exists yet, and none
   are hardcoded; Ollama Cloud is wired in Phase 2 and reports a missing key loudly.
 - Auth/teams (Phase 5), generated-app preview hosting (Phase 4), deploy integrations (Phase 6).
 
@@ -68,9 +68,9 @@ Key routes
 - Pages: `/` (launch a build), `/runs`, `/runs/[id]`, `/agents`.
 
 Auth: none in Phase 1 (public local app); the user boundary is added in Phase 5 before teams.
-Storage: Postgres via `DATABASE_URL`. Hosting: Vercel later; local dev on port 3000.
-Secrets: `DATABASE_URL` plus optional provider keys (`OLLAMA_API_KEY`, `OPENAI_API_KEY`,
-`ANTHROPIC_API_KEY`) and `EXA_API_KEY` are read from env/Vault and never committed.
+Storage: Postgres via `DATABASE_URL`. Hosting: self-hosted container (Docker Compose or any PaaS running the image); local dev on port 3000. No Vercel.
+Secrets: `DATABASE_URL` plus optional provider keys (`OLLAMA_API_KEY`, `OPENAI_API_KEY`)
+and `EXA_API_KEY` are read from env/Vault and never committed.
 
 ## Risks and assumptions
 
@@ -78,7 +78,7 @@ Secrets: `DATABASE_URL` plus optional provider keys (`OLLAMA_API_KEY`, `OPENAI_A
   execution step fail loudly. Assumed the hosted platform is reached at `https://ollama.com/v1`.
 - Model ids are not hardcoded: they are read from the live catalog and saved per tier/agent, so a
   provider rename surfaces as a clear catalog/probe error instead of a silent wrong model.
-- Claude/OpenAI keys may be absent → those adapters stay stubs in Phase 3 until added.
+- OpenAI keys may be absent → that adapter stays a stub in Phase 3 until added.
 - Planner quality is heuristic (kind + keyword triggers) until Phase 3 adds model-assisted
   planning; the planner version is stored per run so plans stay explainable.
 - Local Postgres is available at `postgresql://ubuntu:ubuntu@localhost:5432/hexade`.
@@ -124,13 +124,27 @@ execution pipeline — that belongs to Phase 3.
 ## Phase 3: Execution engine
 
 Goal: agents actually build, with live progress.
-- [ ] Anthropic + OpenAI-compatible adapters reading keys from env; no key → clear error.
-- [ ] Durable job runner: phase-ordered scheduler, concurrency limit, retries, resumable checkpoints.
-- [ ] Streaming run log over SSE, per-agent status transitions, token/cost accounting.
-- [ ] Workspace file store per run (generated source tree) with diff view.
+- [ ] OpenAI-compatible adapter reading keys from env; no key → clear error.
+- [x] Sixteen agent contracts: role, system prompt, input and output schema, acceptance criteria
+      and file scope, each with its own Ollama model (`src/config/agents.ts`,
+      `src/core/engine/contracts.ts`).
+- [x] Task graph: the planner's crew becomes durable `run_tasks` rows with dependencies, priority,
+      attempts, timeouts and a lease; the graph is cycle-checked before anything runs.
+- [x] Durable scheduler: dependency-ordered claims (`FOR UPDATE SKIP LOCKED`), 1–16 agent slots,
+      retries with backoff, per-task timeouts, cancellation, and recovery of a dead worker's tasks.
+- [x] Executor: a real Ollama call per task, JSON validated against the agent's output schema,
+      shared run context, and `provider_calls` usage accounting.
+- [x] File ownership: per-run `file_claims`, controlled overwrite, and proposed patches when an
+      agent writes outside its scope or into a file another agent owns.
+- [x] SSE run log endpoint (`/api/runs/:id/events/stream`) and per-agent status transitions; the
+      workspace reloads to pick up new events instead of subscribing. Token accounting.
+- [ ] Artifact tree with syntax highlighting, diff view and zip download — file contents are stored
+      per run; the tree belongs to Phase 4.
+- [ ] Cost accounting: no price list is assumed, so only tokens and latency are recorded.
 
-Acceptance: with a key configured, a run advances through phases, writes files, and the UI streams
-real agent output; without a key it fails loudly, never with fake output.
+Acceptance: with a key configured, a run advances through phases, writes files, and the UI shows each
+agent's real output and status as the run progresses (reload to refresh the log); without a key it
+fails loudly, never with fake output. A live streaming client for the SSE endpoint is still open.
 
 ## Phase 4: Generated projects and preview
 
@@ -153,7 +167,7 @@ Acceptance: two accounts see only their own runs; usage is counted per workspace
 ## Phase 6: Ship and grow (billing deferred)
 
 Goal: hand the finished product to the world.
-- [ ] Deploy integrations (GitHub push, Vercel deploy) and custom domains.
+- [ ] Deploy integrations (GitHub push, self-hosted Docker image) and custom domains.
 - [ ] Evaluations: plan quality and build success scored on a golden prompt set.
 - [ ] Payments and plans — explicitly deferred until product-market signal; not built now.
 
