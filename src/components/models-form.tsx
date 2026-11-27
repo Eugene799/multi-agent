@@ -166,7 +166,7 @@ export function ModelsForm({
             {overrideCount} of {AGENTS.length} set
           </span>
         </div>
-        <div className="max-h-[28rem] divide-y divide-border overflow-y-auto">
+        <div className="divide-y divide-border">
           {AGENTS.map((agent) => {
             const override = draft.agents[agent.key];
             const tierModel = draft.tiers[agent.modelTier].model;

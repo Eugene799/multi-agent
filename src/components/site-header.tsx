@@ -5,7 +5,7 @@ import { Glyph } from "@/components/glyph";
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-[#0c1116e6] backdrop-blur-md">
+    <header className="border-b border-border bg-[#0c1116]">
       <div className="shell flex h-14 items-center justify-between gap-4">
         <Link href="/" className="flex min-w-0 items-center gap-3" aria-label={`${APP.name} — dashboard`}>
           <Glyph size={18} />
