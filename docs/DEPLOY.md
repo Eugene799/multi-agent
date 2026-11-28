@@ -54,6 +54,23 @@ docker compose up -d --build
 
 The `migrate` container runs again first, so new migrations land before the new code serves traffic. The database volume survives rebuilds.
 
+## Deploying a finished build from the app
+
+Open a build that finished with a green test report and press **Deploy this build** in its Deploy
+section (`POST /api/runs/:id/deploy`). The server enforces the deploy contract: only a `complete`
+run with no failing tests ships, and every attempt becomes a row in `deployments`.
+
+- **Docker target** — writes the release to `.deploys/<project>/<runId>/` (bundle, generated
+  `Dockerfile`, static `server.mjs`, `compose.yml`, `release.json`). With a Docker daemon it builds
+  `hexade/<project>:<run>` and starts (or replaces) the container `hexade-<project>`; the log shows
+  the published URL. A build whose artifacts contain no HTML gets a generated release index page.
+  Stop it with `docker rm -f hexade-<project>`.
+- **GitHub target** — commits the artifacts to `productionBranch` in the configured repository
+  through the Git Data API, one commit named after the run. It never force-pushes; if the branch
+  moved, the attempt is retried against the new head once. Requires `GITHUB_TOKEN` with write access.
+
+Without a Docker daemon the deploy is recorded as `bundle`, never as `live`.
+
 ## Putting it behind a domain and TLS
 
 Put any reverse proxy in front of port 3000 — Caddy is the shortest path:
@@ -86,7 +103,7 @@ On these hosts the app runs as a single container; the `migrate` container exist
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | yes (Compose) | Initialise the bundled database; keep the password in step with the one in `DATABASE_URL`. |
 | `OLLAMA_API_KEY` | yes for runs | Ollama Cloud key, read server-side only. Without it, runs fail with `missing_key` instead of calling out. |
 | `OLLAMA_MODEL` | no | Fallback model for agents that have no override. |
-| `GITHUB_TOKEN` | no | Enables the repository connection shown on Settings → Deployment. |
+| `GITHUB_TOKEN` | no | Enables the repository connection on Settings → Deployment and is what the GitHub deploy target pushes with (needs write access to the configured `owner/name`). |
 | `OLLAMA_BASE_URL` | no | Defaults to `https://ollama.com`; set it for a self-hosted Ollama. |
 | `OLLAMA_TIMEOUT_MS` | no | Per-request timeout, default 60000, capped at 300000. |
 

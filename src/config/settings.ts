@@ -115,6 +115,12 @@ export const deploymentSettingsSchema = z.object({
     .trim()
     .min(1, "Branch is required")
     .max(80, "Keep the branch name under 80 characters"),
+  repository: z
+    .string()
+    .trim()
+    .max(120, "Keep the repository under 120 characters")
+    .regex(/^$|^[\w.-]+\/[\w.-]+$/, "Use owner/name, for example octocat/hello-world")
+    .default(""),
   autoDeploy: z.boolean(),
 });
 export type DeploymentSettings = z.infer<typeof deploymentSettingsSchema>;
@@ -181,6 +187,7 @@ export function defaultSettings<S extends SettingsScope>(scope: S): SettingsBySc
       target: "none",
       projectName: "hexade",
       productionBranch: "main",
+      repository: "",
       autoDeploy: false,
     } as SettingsByScope[S];
   }

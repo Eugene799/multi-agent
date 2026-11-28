@@ -4,6 +4,7 @@ import { DeploymentForm } from "@/components/deployment-form";
 import { PageHeader, Section } from "@/components/ui";
 import { defaultSettings, type DeploymentSettings } from "@/config/settings";
 import { hasConnection } from "@/config/env";
+import { listRecentDeployments } from "@/server/repositories/deployments";
 import { readSettings } from "@/server/repositories/settings";
 
 export const dynamic = "force-dynamic";
@@ -13,11 +14,13 @@ export default async function DeploymentSettingsPage() {
   let settings: DeploymentSettings = defaultSettings("deployment");
   let updatedAt: string | null = null;
   let warning: string | null = null;
+  let deployments: Awaited<ReturnType<typeof listRecentDeployments>> = [];
 
   try {
     const stored = await readSettings("deployment");
     settings = stored.value;
     updatedAt = stored.updatedAt;
+    deployments = await listRecentDeployments(8);
   } catch (error) {
     console.error("[settings/deployment] read failed", error);
     warning = "Stored settings could not be read. Defaults are shown; saving needs the database.";
@@ -31,9 +34,9 @@ export default async function DeploymentSettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="CONFIGURE · DEPLOYMENT · NO PUSH FROM THIS PAGE"
+        eyebrow="CONFIGURE · DEPLOYMENT · ONE ACTION PER RELEASE"
         title="Where a finished build ships."
-        intro="Target, branch and auto-deploy intent are stored per workspace. The deployer reads them in Phase 4; this page never pushes, merges or spends credits."
+        intro="Target, branch and auto-deploy intent are stored per workspace. The deployer ships a finished build to Docker or to a GitHub branch from its workspace page; nothing is pushed from here."
       />
 
       {warning ? (
@@ -43,6 +46,54 @@ export default async function DeploymentSettingsPage() {
       <div className="grid gap-4 xl:grid-cols-12">
         <div className="xl:col-span-8">
           <DeploymentForm initial={settings} updatedAt={updatedAt} />
+
+          <div className="mt-4">
+            <Section title="Recent deploys" code="OPS · 01" bodyClassName="p-4">
+              {deployments.length === 0 ? (
+                <p className="text-xs text-faint">
+                  Nothing has shipped yet. A complete build deploys from its workspace.
+                </p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {deployments.map((deployment) => (
+                    <li key={deployment.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-2xs">
+                      <span
+                        className={
+                          deployment.status === "live"
+                            ? "badge badge-success"
+                            : deployment.status === "failed"
+                              ? "badge badge-danger"
+                              : "badge badge-warn"
+                        }
+                      >
+                        {deployment.status}
+                      </span>
+                      <span className="label-mono text-text">{deployment.target}</span>
+                      <a className="link font-mono" href={`/build/${deployment.runId}`}>
+                        run {deployment.runId.slice(0, 8)}
+                      </a>
+                      <span className="text-muted">
+                        {deployment.artifactCount} file(s) · {deployment.bytes} bytes
+                      </span>
+                      {deployment.commitSha ? (
+                        <span className="font-mono text-accent">
+                          {deployment.commitSha.slice(0, 8)}
+                        </span>
+                      ) : null}
+                      {deployment.url ? (
+                        <a className="link" href={deployment.url} target="_blank" rel="noreferrer">
+                          {deployment.url}
+                        </a>
+                      ) : null}
+                      <span className="ml-auto num text-faint">
+                        {deployment.createdAt.replace("T", " ").slice(0, 16)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+          </div>
         </div>
 
         <aside className="space-y-4 xl:col-span-4">

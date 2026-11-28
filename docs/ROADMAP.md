@@ -62,7 +62,11 @@ Acceptance: two accounts see only their own runs.
 
 ## Phase 6 — Ship and grow (billing deferred)
 
-- [ ] GitHub push and container deploy of finished runs (self-hosted Docker; no Vercel).
+- [x] Deployer: from a complete run with a green report, `POST /api/runs/:id/deploy` writes the
+      release bundle, builds and starts a Docker container (name `hexade-<project>`, port printed in
+      the deploy log), or commits the files to a GitHub branch through the Git Data API. Every
+      attempt is a `deployments` row with target, status, commit/image and log.
+- [ ] Custom domains for a live deploy.
 - [ ] Evaluations: plan quality and build success on a golden prompt set.
 - [ ] Payments and plans — deliberately not built yet.
 

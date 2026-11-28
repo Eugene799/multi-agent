@@ -252,6 +252,41 @@ export const filePatches = pgTable(
   (table) => [index("file_patches_run_status_idx").on(table.runId, table.status)],
 );
 
+/**
+ * One row per deploy attempt. The row is written before the target is
+ * contacted, so a crash mid-deploy leaves an auditable "building" record
+ * rather than silence, and every outcome names the run and the commit.
+ */
+export const deployments = pgTable(
+  "deployments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    target: text("target").notNull(),
+    /** queued | building | live | bundle | failed */
+    status: text("status").notNull().default("queued"),
+    projectName: text("project_name").notNull(),
+    branch: text("branch"),
+    repository: text("repository"),
+    commitSha: text("commit_sha"),
+    image: text("image"),
+    url: text("url"),
+    artifactCount: integer("artifact_count").notNull().default(0),
+    bytes: integer("bytes").notNull().default(0),
+    log: jsonb("log").$type<string[]>().notNull().default([]),
+    error: text("error"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("deployments_run_created_idx").on(table.runId, table.createdAt),
+    index("deployments_created_idx").on(table.createdAt),
+  ],
+);
+
 export type AgentRow = typeof agents.$inferSelect;
 export type RunRow = typeof runs.$inferSelect;
 export type RunAgentRow = typeof runAgents.$inferSelect;
@@ -264,3 +299,4 @@ export type RunTaskRow = typeof runTasks.$inferSelect;
 export type RunContextRow = typeof runContext.$inferSelect;
 export type FileClaimRow = typeof fileClaims.$inferSelect;
 export type FilePatchRow = typeof filePatches.$inferSelect;
+export type DeploymentRow = typeof deployments.$inferSelect;

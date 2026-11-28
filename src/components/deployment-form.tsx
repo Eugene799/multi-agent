@@ -108,6 +108,27 @@ export function DeploymentForm({
               spellCheck={false}
             />
           </div>
+          <div>
+            <label htmlFor="deploy-repo" className="label-mono text-faint">
+              Repository (GitHub target)
+            </label>
+            <input
+              id="deploy-repo"
+              className="input mt-1.5 font-mono text-sm"
+              value={draft.repository}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, repository: event.target.value }))
+              }
+              placeholder="owner/name"
+              maxLength={120}
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby="deploy-repo-help"
+            />
+            <p id="deploy-repo-help" className="mt-1 text-2xs text-faint">
+              Where the deployer commits a build. The server needs GITHUB_TOKEN with write access.
+            </p>
+          </div>
           <div className="flex flex-col justify-end">
             <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-muted">
               <input
@@ -121,7 +142,8 @@ export function DeploymentForm({
               Deploy on every successful build
             </label>
             <p className="text-2xs text-faint">
-              Stored now; the deployer reads it in Phase 4. Nothing is pushed from this page.
+              A finished build still needs a deploy action from its workspace; this flag is stored
+              for the run pipeline.
             </p>
           </div>
         </div>

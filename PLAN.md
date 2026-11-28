@@ -167,7 +167,10 @@ Acceptance: two accounts see only their own runs; usage is counted per workspace
 ## Phase 6: Ship and grow (billing deferred)
 
 Goal: hand the finished product to the world.
-- [ ] Deploy integrations (GitHub push, self-hosted Docker image) and custom domains.
+- [x] Deployer: `POST /api/runs/:id/deploy` packages a complete run's artifacts, then either builds
+      and runs a self-hosted Docker container or commits them to a GitHub branch (Git Data API).
+      Targets and repository live in Deployment settings; the deploy contract is enforced server-side.
+- [ ] Custom domains and rollback to a previous deployment.
 - [ ] Evaluations: plan quality and build success scored on a golden prompt set.
 - [ ] Payments and plans — explicitly deferred until product-market signal; not built now.
 
