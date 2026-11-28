@@ -71,15 +71,22 @@ export function buildReleaseManifest(artifacts: DeployArtifact[]): ReleaseManife
       sha256: createHash("sha256").update(content, "utf8").digest("hex"),
     });
     totalBytes += bytes;
-    if (!entrypoint) {
-      const lower = path.toLowerCase();
-      if (lower === "index.html" || lower.endsWith("/index.html")) entrypoint = path;
-    }
   }
 
   files.sort((a, b) => a.path.localeCompare(b.path));
-  if (!entrypoint) {
-    entrypoint = files.find((file) => file.path.toLowerCase().endsWith(".html"))?.path ?? null;
-  }
+
+  // The entrypoint is the shallowest HTML file: a bundle's landing page is the
+  // one closest to the root, whatever the author called it.
+  const depth = (path: string) => path.split("/").length;
+  const html = files
+    .filter((file) => file.path.toLowerCase().endsWith(".html"))
+    .sort(
+      (a, b) =>
+        depth(a.path) - depth(b.path) ||
+        a.path.length - b.path.length ||
+        a.path.localeCompare(b.path),
+    );
+  if (html.length > 0) entrypoint = html[0]?.path ?? null;
+
   return { files, totalBytes, entrypoint };
 }
