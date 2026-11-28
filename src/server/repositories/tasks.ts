@@ -472,6 +472,42 @@ export async function setRunStatus(
     .where(eq(runs.id, runId));
 }
 
+/**
+ * Take the execution lease for a run. Returns false when another worker holds it,
+ * which is what keeps two drains from claiming the same tasks and calling the
+ * provider twice. The lease expires on its own if the worker dies mid-run.
+ */
+export async function claimRunExecution(runId: string, leaseMs: number): Promise<boolean> {
+  const result = await getDb().execute(sql`
+    update runs set
+      status = 'running',
+      started_at = coalesce(started_at, now()),
+      finished_at = null,
+      execution_lease_until = now() + ${`${leaseMs} milliseconds`}::interval,
+      updated_at = now()
+    where id = ${runId}
+      and status <> 'cancelled'
+      and (execution_lease_until is null or execution_lease_until < now())
+    returning id
+  `);
+  return (result.rows as Array<{ id: string }>).length > 0;
+}
+
+/** Push the lease forward while a long drain is still making progress. */
+export async function renewRunLease(runId: string, leaseMs: number): Promise<void> {
+  await getDb().execute(sql`
+    update runs set execution_lease_until = now() + ${`${leaseMs} milliseconds`}::interval
+    where id = ${runId} and status = 'running'
+  `);
+}
+
+/** Drop the lease so a later retry or resume can take it immediately. */
+export async function releaseRunLease(runId: string): Promise<void> {
+  await getDb().execute(sql`
+    update runs set execution_lease_until = null where id = ${runId}
+  `);
+}
+
 export async function markRunStarted(runId: string): Promise<void> {
   await getDb().execute(sql`
     update runs set started_at = coalesce(started_at, now()), finished_at = null, updated_at = now()

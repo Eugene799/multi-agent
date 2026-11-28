@@ -4,6 +4,7 @@ import { drainQueue } from "@/core/engine/scheduler";
 import type { TaskOutput } from "@/core/types";
 import {
   appendEvent,
+  claimRunExecution,
   claimTask,
   completeTask,
   ensureTaskGraph,
@@ -14,8 +15,9 @@ import {
   listTaskRecords,
   loadQueue,
   markRunFinished,
-  markRunStarted,
   recoverStaleTasks,
+  releaseRunLease,
+  renewRunLease,
   setRunStatus,
   unblockReadyDependents,
 } from "@/server/repositories/tasks";
@@ -93,6 +95,8 @@ export async function executeRun(
   const concurrency = clampConcurrency(options.concurrency ?? run.concurrency, run.concurrency);
   const controller = new AbortController();
   activeRuns.set(runId, controller);
+  let renewTimer: ReturnType<typeof setInterval> | null = null;
+  let claimed = false;
 
   try {
     const taskCount = await materialiseTasks(runId, concurrency);
@@ -104,18 +108,34 @@ export async function executeRun(
     }
     await unblockReadyDependents(runId);
 
-    await markRunStarted(runId);
-    await setRunStatus(runId, "running");
+    // A lease outlives the slowest task timeout, so a worker that dies mid-task
+    // is recoverable on the next resume instead of holding the row forever.
+    const taskRows = await listTaskRecords(runId);
+    const leaseMs = Math.max(...taskRows.map((task) => task.timeoutMs), 120_000) + 60_000;
+
+    // The claim is the real mutex: it survives an HMR reload or a second worker,
+    // which the in-process map above cannot.
+    if (!(await claimRunExecution(runId, leaseMs))) {
+      await appendEvent(
+        runId,
+        "warn",
+        "Execution lease is held by another worker; this start was skipped.",
+      ).catch(() => {});
+      return { ok: false, error: "This run is already executing." };
+    }
+    claimed = true;
+    renewTimer = setInterval(
+      () => {
+        void renewRunLease(runId, leaseMs).catch(() => {});
+      },
+      Math.max(30_000, Math.floor(leaseMs / 3)),
+    );
+
     await appendEvent(
       runId,
       "info",
       `Execution started: ${taskCount} task(s), ${concurrency} agent slot(s)`,
     );
-
-    // A lease outlives the slowest task timeout, so a worker that dies mid-task
-    // is recoverable on the next resume instead of holding the row forever.
-    const taskRows = await listTaskRecords(runId);
-    const leaseMs = Math.max(...taskRows.map((task) => task.timeoutMs), 120_000) + 60_000;
 
     const result = await drainQueue({
       port: {
@@ -191,6 +211,12 @@ export async function executeRun(
     await setRunStatus(runId, "failed");
     return { ok: false, error: message };
   } finally {
+    if (renewTimer) clearInterval(renewTimer);
+    // Only drop the lease we took; a worker that lost the claim must not clear
+    // the winner's lease.
+    if (claimed) {
+      await releaseRunLease(runId).catch(() => {});
+    }
     activeRuns.delete(runId);
   }
 }

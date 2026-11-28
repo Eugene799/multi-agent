@@ -37,6 +37,8 @@ export const runs = pgTable(
     concurrency: integer("concurrency").notNull().default(4),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
+    /** Lease held by the drain currently executing this run; null when idle. */
+    executionLeaseUntil: timestamp("execution_lease_until", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
